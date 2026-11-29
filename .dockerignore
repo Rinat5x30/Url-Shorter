@@ -1,0 +1,10 @@
+.git
+.gitignore
+.claude
+.venv
+.env
+__pycache__
+*.pyc
+db.sqlite3
+staticfiles
+.playwright-mcp

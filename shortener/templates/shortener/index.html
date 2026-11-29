@@ -1,0 +1,44 @@
+{% extends "shortener/base.html" %}
+
+{% block content %}
+<h1 class="title">Сделайте длинную ссылку короткой</h1>
+<p class="lead">Вставьте адрес — получите короткую ссылку, которой удобно делиться. Мы считаем, сколько раз по ней перешли.</p>
+
+{% if short_url %}
+    {# Результат: короткая ссылка в readonly-поле, чтобы её можно было выделить и вручную #}
+    <section class="result" aria-labelledby="result-title">
+        <h2 id="result-title" class="result__title">Ссылка готова</h2>
+        <input id="short-url" class="result__url" type="text" value="{{ short_url }}" readonly aria-label="Короткая ссылка">
+        <div class="result__actions">
+            <button id="copy-button" class="button" type="button">Копировать</button>
+            <a class="button button--ghost" href="{{ short_url }}" target="_blank" rel="noopener">Открыть</a>
+        </div>
+        <p id="copy-status" class="result__status" role="status"></p>
+    </section>
+{% endif %}
+
+<form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+        <label for="{{ form.original_url.id_for_label }}">{{ form.original_url.label }}</label>
+        <div class="field__row">
+            {{ form.original_url }}
+            <button class="button" type="submit">Сократить</button>
+        </div>
+        {{ form.original_url.errors }}
+    </div>
+
+    {# Свой код спрятан, чтобы не мешать; если в нём ошибка — блок сразу открыт #}
+    <details class="alias" {% if form.alias.errors or form.alias.value %}open{% endif %}>
+        <summary>Задать свой код</summary>
+        <div class="field">
+            <label for="{{ form.alias.id_for_label }}">{{ form.alias.label }}</label>
+            {{ form.alias }}
+            <p class="field__help" id="{{ form.alias.auto_id }}_helptext">{{ form.alias.help_text }}</p>
+            {{ form.alias.errors }}
+        </div>
+    </details>
+</form>
+{% endblock %}

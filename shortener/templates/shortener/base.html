@@ -1,0 +1,22 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Сокращатель ссылок{% endblock %}</title>
+    <link rel="icon" href="data:,">{# пустая иконка: браузер не будет запрашивать /favicon.ico #}
+    <link rel="stylesheet" href="{% static 'shortener/style.css' %}">
+    <script src="{% static 'shortener/app.js' %}" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <a class="logo" href="{% url 'shortener:index' %}">Сокращатель ссылок</a>
+    </header>
+
+    <main class="page">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">Учебный проект на Django</footer>
+</body>
+</html>

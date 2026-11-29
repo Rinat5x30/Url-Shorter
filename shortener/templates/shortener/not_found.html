@@ -1,0 +1,9 @@
+{% extends "shortener/base.html" %}
+
+{% block title %}Ссылка не найдена{% endblock %}
+
+{% block content %}
+<h1 class="title">Ссылка не найдена</h1>
+<p class="lead">Короткой ссылки с кодом <code class="code">{{ code }}</code> не существует. Проверьте адрес — возможно, в нём опечатка.</p>
+<a class="button" href="{% url 'shortener:index' %}">Создать новую ссылку</a>
+{% endblock %}
