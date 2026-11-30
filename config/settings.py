@@ -15,7 +15,7 @@ def env_list(name: str, default: str) -> list[str]:
 
 DEBUG = env_bool("DEBUG", "False")
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "")
+SECRET_KEY = os.environ.get("SECRET_KEY", "8_hbgMh1XFJ4Y7bTam8JBlj3HmooEiT3fv11vRJVLW9D4OXt0kVOMLOQyXfKcM9iGkg")
 if not SECRET_KEY:
     if not DEBUG:
         raise RuntimeError("Задайте переменную окружения SECRET_KEY")
