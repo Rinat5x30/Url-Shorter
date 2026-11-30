@@ -1,7 +1,5 @@
-# Локальный запуск в Docker: docker compose up --build
-# Значения ${...} берутся из файла .env рядом (скопируйте .env.example в .env).
-# В Coolify этот файл не используется: там приложение собирается из Dockerfile,
-# а PostgreSQL создаётся отдельным ресурсом.
+name: urlshorter
+
 services:
   db:
     image: postgres:17-alpine
@@ -11,9 +9,7 @@ services:
       POSTGRES_USER: shortener
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в файле .env}
     volumes:
-      # Именованный volume: данные PostgreSQL переживают пересборку и удаление контейнеров.
       - postgres_data:/var/lib/postgresql/data
-    # Порт базы наружу не открываем — к ней обращается только сервис web по внутренней сети.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U shortener -d shortener"]
       interval: 5s
@@ -25,11 +21,10 @@ services:
     restart: unless-stopped
     depends_on:
       db:
-        condition: service_healthy  # ждём, пока PostgreSQL будет готов принимать подключения
+        condition: service_healthy
     ports:
       - "8000:8000"
     environment:
-      # "db" — имя сервиса выше; Docker сам превращает его в адрес контейнера.
       DATABASE_URL: postgres://shortener:${POSTGRES_PASSWORD}@db:5432/shortener
       SECRET_KEY: ${SECRET_KEY:?Задайте SECRET_KEY в файле .env}
       DEBUG: ${DEBUG:-False}

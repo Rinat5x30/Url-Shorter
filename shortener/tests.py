@@ -36,7 +36,6 @@ class LinkFormTests(TestCase):
         self.assertEqual(form.cleaned_data["original_url"], "https://example.com")
 
 
-
 class AliasFormTests(TestCase):
     def test_valid_alias(self):
         self.assertTrue(AliasForm(data={"alias": "my-site"}).is_valid())
@@ -52,14 +51,12 @@ class IndexViewTests(TestCase):
         response = self.client.get(reverse("shortener:index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "csrfmiddlewaretoken")
-        # Комментарии шаблона {# #} однострочные: многострочный попал бы на страницу текстом.
         self.assertNotContains(response, "{#")
 
     def test_post_creates_link_and_redirects_to_result(self):
         response = self.client.post(reverse("shortener:index"), {"original_url": "https://example.com"})
         link = Link.objects.get()
         self.assertEqual(len(link.code), CODE_LENGTH)
-        # Post/Redirect/Get: после POST — редирект, результат показывается на GET.
         self.assertRedirects(response, f"/?created={link.code}")
         self.assertContains(self.client.get(response.url), f"/{link.code}/")
 
@@ -78,7 +75,6 @@ class IndexViewTests(TestCase):
         self.assertEqual(Link.objects.count(), 0)
 
     def test_race_on_generated_code_shows_error_instead_of_crash(self):
-        # Имитируем гонку: generate_code вернул код, который уже успели занять.
         Link.objects.create(original_url="https://example.com", code="abc123")
         with patch("shortener.views.generate_code", return_value="abc123"):
             response = self.client.post(reverse("shortener:index"), {"original_url": "https://other.com"})
@@ -97,7 +93,6 @@ class RedirectViewTests(TestCase):
         self.assertEqual(link.clicks, 2)
 
     def test_path_that_is_not_a_code_returns_404(self):
-        # <slug:code> не пропускает точку, поэтому до view и базы такой запрос не доходит.
         self.assertEqual(self.client.get("/favicon.ico").status_code, 404)
 
     def test_unknown_code_returns_404(self):
@@ -127,7 +122,6 @@ class QrViewTests(TestCase):
 
 class ChangeCodeTests(TestCase):
     def create_link(self) -> str:
-        """Создаёт ссылку через форму (как пользователь) и возвращает её случайный код."""
         self.client.post(reverse("shortener:index"), {"original_url": "https://example.com"})
         return Link.objects.get().code
 
@@ -139,7 +133,7 @@ class ChangeCodeTests(TestCase):
 
     def test_other_visitor_sees_open_not_edit(self):
         code = self.create_link()
-        stranger = self.client_class()  # другой браузер — своя, пустая сессия
+        stranger = self.client_class()
         response = stranger.get(f"/?created={code}")
         self.assertContains(response, "Ссылка готова")
         self.assertContains(response, "Открыть")
@@ -148,7 +142,6 @@ class ChangeCodeTests(TestCase):
     def test_code_is_readonly_until_edit(self):
         code = self.create_link()
         self.assertContains(self.client.get(f"/?created={code}"), "readonly")
-        # ?edit=1 (так работает «Изменить» без JavaScript) — поле кода редактируемое.
         response = self.client.get(f"/?created={code}&edit=1")
         self.assertContains(response, f'value="{code}"')
         self.assertNotContains(response, "readonly")
@@ -171,10 +164,8 @@ class ChangeCodeTests(TestCase):
         response = self.client.post(reverse("shortener:change_code", args=[code]), {"alias": "my-site"})
         self.assertRedirects(response, "/?created=my-site")
         self.assertEqual(Link.objects.get().code, "my-site")
-        # Старый код больше не работает, новый ведёт на исходную ссылку.
         self.assertEqual(self.client.get(f"/{code}/").status_code, 404)
         self.assertEqual(self.client.get("/my-site/").status_code, 302)
-        # После смены создатель по-прежнему может менять код.
         self.assertContains(self.client.get(response.url), "Изменить")
 
     def test_stranger_cannot_change_code(self):
@@ -192,7 +183,6 @@ class ChangeCodeTests(TestCase):
         self.assertTrue(Link.objects.filter(code=code).exists())
 
     def test_race_on_alias_shows_error_instead_of_crash(self):
-        # Имитируем гонку: форма не заметила, что код занят, и сохранение упирается в unique.
         code = self.create_link()
         Link.objects.create(original_url="https://other.com", code="taken")
         with patch.object(AliasForm, "clean_alias", lambda form: form.cleaned_data["alias"]):

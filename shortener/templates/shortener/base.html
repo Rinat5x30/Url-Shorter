@@ -4,12 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}urlshorter{% endblock %}</title>
-    <link rel="icon" href="data:,">{# пустая иконка: браузер не будет запрашивать /favicon.ico #}
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="{% static 'shortener/style.css' %}">
     <script src="{% static 'shortener/app.js' %}" defer></script>
 </head>
 <body>
-    {# Шапка закреплена сверху при прокрутке #}
     <header class="site-header">
         <div class="bar">
             <a class="logo" href="{% url 'shortener:index' %}">
@@ -24,7 +23,6 @@
         {% block content %}{% endblock %}
     </main>
 
-    {# Футер всегда виден внизу экрана (как у Airbnb) #}
     <footer class="site-footer">
         <div class="bar">
             <span>© {% now "Y" %} Учебный проект на Django</span>

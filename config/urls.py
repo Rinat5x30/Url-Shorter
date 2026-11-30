@@ -3,6 +3,5 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # Приложение подключаем последним: его маршрут /<code>/ ловит всё остальное.
     path("", include("shortener.urls")),
 ]
