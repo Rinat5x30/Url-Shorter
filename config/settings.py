@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -36,6 +37,9 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    # В разработке статику тоже отдаёт WhiteNoise: при DEBUG=True он запрещает браузеру
+    # кэшировать CSS/JS, поэтому после правок всегда загружаются свежие файлы.
+    "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
     "shortener",
 ]
@@ -70,13 +74,31 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# В Docker путь указывает на папку-volume (/app/data), чтобы база не терялась при пересборке.
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("DB_PATH", BASE_DIR / "db.sqlite3"),
+# База данных:
+#   задан DATABASE_URL -> PostgreSQL (сервер, Docker);
+#   не задан           -> SQLite в файле (быстрый локальный запуск и тесты).
+# Формат адреса: postgres://пользователь:пароль@хост:5432/имя_базы
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+if DATABASE_URL:
+    db_url = urlparse(DATABASE_URL)  # разбираем адрес на части стандартной библиотекой
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": db_url.path.lstrip("/"),
+            # unquote: спецсимволы в логине/пароле внутри адреса записываются как %40 и т. п.
+            "USER": unquote(db_url.username or ""),
+            "PASSWORD": unquote(db_url.password or ""),
+            "HOST": db_url.hostname,
+            "PORT": db_url.port or 5432,
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.environ.get("DB_PATH", BASE_DIR / "db.sqlite3"),
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

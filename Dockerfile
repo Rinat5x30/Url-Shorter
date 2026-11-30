@@ -2,7 +2,8 @@
 FROM python:3.12-slim
 
 # PYTHONDONTWRITEBYTECODE — не создавать .pyc, PYTHONUNBUFFERED — логи сразу в консоль.
-# DB_PATH — база лежит в /app/data, эту папку подключаем как постоянный volume.
+# DB_PATH — запасной вариант: если DATABASE_URL (PostgreSQL) не задан,
+# SQLite-файл создаётся в /app/data — единственной папке, куда appuser может писать.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DB_PATH=/app/data/db.sqlite3

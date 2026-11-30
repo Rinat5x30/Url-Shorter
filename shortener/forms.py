@@ -26,24 +26,25 @@ class LinkForm(forms.ModelForm):
         assume_scheme="https",  # "example.com" превратится в "https://example.com"
         widget=forms.URLInput(attrs={"placeholder": "https://example.com/длинная/ссылка", "autofocus": True}),
     )
-    alias = forms.CharField(
-        label="Свой код (необязательно)",
-        required=False,
-        min_length=3,
-        max_length=10,  # Django сам добавит maxlength в HTML и проверит длину на сервере
-        help_text="От 3 до 10 символов: латинские буквы, цифры и дефис.",
-        widget=forms.TextInput(attrs={"placeholder": "my-site"}),
-        validators=[RegexValidator(r"^[a-zA-Z0-9-]+$", "Только латинские буквы, цифры и дефис.")],
-    )
 
     class Meta:
         model = Link
         fields = ["original_url"]
 
+
+class AliasForm(forms.Form):
+    """Свой код вместо случайного. Поле — прямо в строке готовой ссылки (см. index.html)."""
+
+    alias = forms.CharField(
+        label="Свой код",
+        min_length=3,
+        max_length=10,  # Django сам добавит maxlength в HTML и проверит длину на сервере
+        help_text="От 3 до 10 символов: латинские буквы, цифры и дефис.",
+        validators=[RegexValidator(r"^[a-zA-Z0-9-]+$", "Только латинские буквы, цифры и дефис.")],
+    )
+
     def clean_alias(self) -> str:
         alias = self.cleaned_data["alias"]
-        if not alias:
-            return ""
         if alias.lower() in RESERVED_CODES:
             raise forms.ValidationError("Этот код зарезервирован.")
         if Link.objects.filter(code=alias).exists():

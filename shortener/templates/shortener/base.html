@@ -3,20 +3,40 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Сокращатель ссылок{% endblock %}</title>
+    <title>{% block title %}urlshorter{% endblock %}</title>
     <link rel="icon" href="data:,">{# пустая иконка: браузер не будет запрашивать /favicon.ico #}
     <link rel="stylesheet" href="{% static 'shortener/style.css' %}">
     <script src="{% static 'shortener/app.js' %}" defer></script>
 </head>
 <body>
+    {# Шапка закреплена сверху при прокрутке #}
     <header class="site-header">
-        <a class="logo" href="{% url 'shortener:index' %}">Сокращатель ссылок</a>
+        <div class="bar">
+            <a class="logo" href="{% url 'shortener:index' %}">
+                <span class="logo__emoji" aria-hidden="true">🔗</span>
+                urlshorter
+            </a>
+            <a class="header-link" href="{% url 'admin:index' %}">Админка</a>
+        </div>
     </header>
 
     <main class="page">
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="site-footer">Учебный проект на Django</footer>
+    {# Футер всегда виден внизу экрана (как у Airbnb) #}
+    <footer class="site-footer">
+        <div class="bar">
+            <span>© {% now "Y" %} Учебный проект на Django</span>
+            <nav class="socials" aria-label="GitHub авторов">
+                <a href="https://github.com/Rinat5x30" target="_blank" rel="noopener noreferrer" aria-label="GitHub Rinat5x30" title="Rinat5x30">
+                    {% include "shortener/icons/github.svg" %}
+                </a>
+                <a href="https://github.com/mustafazadeadil27-eng" target="_blank" rel="noopener noreferrer" aria-label="GitHub mustafazadeadil27-eng" title="mustafazadeadil27-eng">
+                    {% include "shortener/icons/github.svg" %}
+                </a>
+            </nav>
+        </div>
+    </footer>
 </body>
 </html>

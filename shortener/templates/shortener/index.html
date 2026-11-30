@@ -5,15 +5,46 @@
 <p class="lead">Вставьте адрес — получите короткую ссылку, которой удобно делиться. Мы считаем, сколько раз по ней перешли.</p>
 
 {% if short_url %}
-    {# Результат: короткая ссылка в readonly-поле, чтобы её можно было выделить и вручную #}
     <section class="result" aria-labelledby="result-title">
         <h2 id="result-title" class="result__title">Ссылка готова</h2>
-        <input id="short-url" class="result__url" type="text" value="{{ short_url }}" readonly aria-label="Короткая ссылка">
-        <div class="result__actions">
-            <button id="copy-button" class="button" type="button">Копировать</button>
-            <a class="button button--ghost" href="{{ short_url }}" target="_blank" rel="noopener">Открыть</a>
+
+        {# Создатель меняет код прямо в строке ссылки (форма POST /КОД/alias/); остальным форма не нужна #}
+        {% if can_change_code %}<form id="code-form" method="post" action="{% url 'shortener:change_code' code %}" novalidate>{% csrf_token %}{% endif %}
+
+        {# Ссылка одной строкой: начало адреса + код (поле ввода, обычно только для чтения) + «/» #}
+        <div class="result__line">
+            <span>{{ short_url_prefix }}</span><input id="code-input" class="result__code" name="alias" type="text" value="{% if alias_form.is_bound %}{{ alias_form.alias.value }}{% else %}{{ code }}{% endif %}" data-code="{{ code }}" size="{{ code|length }}" maxlength="10" aria-label="Код ссылки"{% if editing %} autofocus{% else %} readonly{% endif %}><span>/</span>
         </div>
-        <p id="copy-status" class="result__status" role="status"></p>
+
+        {# Обычный режим: «Копировать» + «Изменить» (создателю) или «Открыть» (остальным) #}
+        <div id="view-actions" class="result__actions"{% if editing %} hidden{% endif %}>
+            <button id="copy-button" class="button" type="button" data-url="{{ short_url }}">Копировать</button>
+            {% if can_change_code %}
+                <a id="edit-link" class="button button--ghost" href="{% url 'shortener:index' %}?created={{ code }}&amp;edit=1">Изменить</a>
+            {% else %}
+                <a class="button button--ghost" href="{{ short_url }}" target="_blank" rel="noopener">Открыть</a>
+            {% endif %}
+        </div>
+
+        {# Режим «Изменить»: на месте тех же кнопок — «Сохранить» и «Отмена» #}
+        {% if can_change_code %}
+            <div id="edit-actions" class="result__actions"{% if not editing %} hidden{% endif %}>
+                <button class="button" type="submit">Сохранить</button>
+                <a id="cancel-link" class="button button--ghost" href="{% url 'shortener:index' %}?created={{ code }}">Отмена</a>
+            </div>
+        {% endif %}
+
+        {# Одна строка под кнопками: «Ссылка скопирована», подсказка к коду или ошибка #}
+        <p id="copy-status" class="result__status{% if alias_form.errors %} result__status--error{% endif %}" role="status" data-help="{{ alias_form.alias.help_text }}">{% if alias_form.errors %}{{ alias_form.alias.errors.0 }}{% elif editing %}{{ alias_form.alias.help_text }}{% endif %}</p>
+
+        {% if can_change_code %}</form>{% endif %}
+
+        {# QR-код: картинка загружается с сервера только после нажатия кнопки (см. app.js) #}
+        <button id="qr-button" class="button button--ghost result__qr-button" type="button">Получить QR-код</button>
+        <div id="qr-box" class="qr" hidden>
+            <img id="qr-image" class="qr__image" data-src="{% url 'shortener:qr' code %}" alt="QR-код короткой ссылки" width="200" height="200">
+            <a class="button button--ghost" href="{% url 'shortener:qr' code %}" download="qr-{{ code }}.svg">Скачать QR-код</a>
+        </div>
     </section>
 {% endif %}
 
@@ -29,16 +60,5 @@
         </div>
         {{ form.original_url.errors }}
     </div>
-
-    {# Свой код спрятан, чтобы не мешать; если в нём ошибка — блок сразу открыт #}
-    <details class="alias" {% if form.alias.errors or form.alias.value %}open{% endif %}>
-        <summary>Задать свой код</summary>
-        <div class="field">
-            <label for="{{ form.alias.id_for_label }}">{{ form.alias.label }}</label>
-            {{ form.alias }}
-            <p class="field__help" id="{{ form.alias.auto_id }}_helptext">{{ form.alias.help_text }}</p>
-            {{ form.alias.errors }}
-        </div>
-    </details>
 </form>
 {% endblock %}

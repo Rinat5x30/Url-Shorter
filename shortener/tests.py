@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.urls import reverse
 
-from .forms import LinkForm
+from .forms import AliasForm, LinkForm
 from .models import Link
 from .services import ALPHABET, CODE_LENGTH, generate_code
 
@@ -35,15 +35,16 @@ class LinkFormTests(TestCase):
         self.assertTrue(form.is_valid())
         self.assertEqual(form.cleaned_data["original_url"], "https://example.com")
 
+
+
+class AliasFormTests(TestCase):
     def test_valid_alias(self):
-        form = LinkForm(data={"original_url": "https://example.com", "alias": "my-site"})
-        self.assertTrue(form.is_valid())
+        self.assertTrue(AliasForm(data={"alias": "my-site"}).is_valid())
 
     def test_bad_aliases_are_rejected(self):
         Link.objects.create(original_url="https://example.com", code="taken")
-        for alias in ["ab", "x" * 11, "с-кириллицей", "a b c", "admin", "Static", "taken"]:
-            form = LinkForm(data={"original_url": "https://example.com", "alias": alias})
-            self.assertFalse(form.is_valid(), alias)
+        for alias in ["", "ab", "x" * 11, "с-кириллицей", "a b c", "admin", "Static", "taken"]:
+            self.assertFalse(AliasForm(data={"alias": alias}).is_valid(), alias)
 
 
 class IndexViewTests(TestCase):
@@ -51,6 +52,8 @@ class IndexViewTests(TestCase):
         response = self.client.get(reverse("shortener:index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "csrfmiddlewaretoken")
+        # Комментарии шаблона {# #} однострочные: многострочный попал бы на страницу текстом.
+        self.assertNotContains(response, "{#")
 
     def test_post_creates_link_and_redirects_to_result(self):
         response = self.client.post(reverse("shortener:index"), {"original_url": "https://example.com"})
@@ -63,10 +66,6 @@ class IndexViewTests(TestCase):
     def test_result_is_not_shown_for_unknown_code(self):
         response = self.client.get("/?created=nope123")
         self.assertNotContains(response, "Ссылка готова")
-
-    def test_post_with_alias_uses_it(self):
-        self.client.post(reverse("shortener:index"), {"original_url": "https://example.com", "alias": "my-site"})
-        self.assertTrue(Link.objects.filter(code="my-site").exists())
 
     def test_same_url_twice_creates_two_links(self):
         for _ in range(2):
@@ -105,3 +104,102 @@ class RedirectViewTests(TestCase):
         response = self.client.get(reverse("shortener:redirect", args=["nope"]))
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, "Ссылка не найдена", status_code=404)
+
+
+class QrViewTests(TestCase):
+    def test_qr_is_svg_for_existing_link(self):
+        Link.objects.create(original_url="https://example.com", code="abc123")
+        response = self.client.get(reverse("shortener:qr", args=["abc123"]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/svg+xml")
+        self.assertTrue(response.content.startswith(b"<svg"))
+
+    def test_qr_for_unknown_code_returns_404(self):
+        response = self.client.get(reverse("shortener:qr", args=["nope123"]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_result_page_has_qr_button(self):
+        Link.objects.create(original_url="https://example.com", code="abc123")
+        response = self.client.get("/?created=abc123")
+        self.assertContains(response, "Получить QR-код")
+        self.assertContains(response, reverse("shortener:qr", args=["abc123"]))
+
+
+class ChangeCodeTests(TestCase):
+    def create_link(self) -> str:
+        """Создаёт ссылку через форму (как пользователь) и возвращает её случайный код."""
+        self.client.post(reverse("shortener:index"), {"original_url": "https://example.com"})
+        return Link.objects.get().code
+
+    def test_creator_sees_edit_button_instead_of_open(self):
+        code = self.create_link()
+        response = self.client.get(f"/?created={code}")
+        self.assertContains(response, "Изменить")
+        self.assertNotContains(response, "Открыть")
+
+    def test_other_visitor_sees_open_not_edit(self):
+        code = self.create_link()
+        stranger = self.client_class()  # другой браузер — своя, пустая сессия
+        response = stranger.get(f"/?created={code}")
+        self.assertContains(response, "Ссылка готова")
+        self.assertContains(response, "Открыть")
+        self.assertNotContains(response, "Изменить")
+
+    def test_code_is_readonly_until_edit(self):
+        code = self.create_link()
+        self.assertContains(self.client.get(f"/?created={code}"), "readonly")
+        # ?edit=1 (так работает «Изменить» без JavaScript) — поле кода редактируемое.
+        response = self.client.get(f"/?created={code}&edit=1")
+        self.assertContains(response, f'value="{code}"')
+        self.assertNotContains(response, "readonly")
+
+    def test_stranger_cannot_open_edit_mode(self):
+        code = self.create_link()
+        stranger = self.client_class()
+        response = stranger.get(f"/?created={code}&edit=1")
+        self.assertContains(response, "readonly")
+        self.assertNotContains(response, "Сохранить")
+
+    def test_saving_same_code_changes_nothing(self):
+        code = self.create_link()
+        response = self.client.post(reverse("shortener:change_code", args=[code]), {"alias": code})
+        self.assertRedirects(response, f"/?created={code}")
+        self.assertEqual(Link.objects.get().code, code)
+
+    def test_creator_can_change_code(self):
+        code = self.create_link()
+        response = self.client.post(reverse("shortener:change_code", args=[code]), {"alias": "my-site"})
+        self.assertRedirects(response, "/?created=my-site")
+        self.assertEqual(Link.objects.get().code, "my-site")
+        # Старый код больше не работает, новый ведёт на исходную ссылку.
+        self.assertEqual(self.client.get(f"/{code}/").status_code, 404)
+        self.assertEqual(self.client.get("/my-site/").status_code, 302)
+        # После смены создатель по-прежнему может менять код.
+        self.assertContains(self.client.get(response.url), "Изменить")
+
+    def test_stranger_cannot_change_code(self):
+        code = self.create_link()
+        stranger = self.client_class()
+        response = stranger.post(reverse("shortener:change_code", args=[code]), {"alias": "hacked"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Link.objects.get().code, code)
+
+    def test_taken_alias_shows_error(self):
+        code = self.create_link()
+        Link.objects.create(original_url="https://other.com", code="taken")
+        response = self.client.post(reverse("shortener:change_code", args=[code]), {"alias": "taken"})
+        self.assertContains(response, "Такой код уже занят.")
+        self.assertTrue(Link.objects.filter(code=code).exists())
+
+    def test_race_on_alias_shows_error_instead_of_crash(self):
+        # Имитируем гонку: форма не заметила, что код занят, и сохранение упирается в unique.
+        code = self.create_link()
+        Link.objects.create(original_url="https://other.com", code="taken")
+        with patch.object(AliasForm, "clean_alias", lambda form: form.cleaned_data["alias"]):
+            response = self.client.post(reverse("shortener:change_code", args=[code]), {"alias": "taken"})
+        self.assertContains(response, "Такой код уже занят.")
+        self.assertTrue(Link.objects.filter(code=code).exists())
+
+    def test_get_is_not_allowed(self):
+        code = self.create_link()
+        self.assertEqual(self.client.get(reverse("shortener:change_code", args=[code])).status_code, 405)
